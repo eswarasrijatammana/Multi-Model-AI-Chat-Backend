@@ -1,0 +1,2 @@
+# Mock mode (the default) needs only the Python standard library (Python 3.8+).
+# No third-party packages are required to run, test or evaluate this project.

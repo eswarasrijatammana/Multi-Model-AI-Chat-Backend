@@ -1,0 +1,42 @@
+Test,Expected behavior,Actual behavior,Result
+T01,Unknown provider and blank or oversized prompts are rejected.,"11/11 checks passed. Key evidence: rejected/prompt_too_long, provider calls=0; rejected/unknown_provider, provider calls=0",PASS
+T02,Two separate histories remain isolated and capped at five turns.,"7/7 checks passed. Key evidence: kept=['message 3', 'message 4', 'message 5', 'message 6', 'message 7']; A=5 turns, B=1 turn",PASS
+T03,"A simulated provider failure is visible, and all credentials remain outside source.","11/11 checks passed. Key evidence: error/unavailable, calls=3, msg='Provider temporarily unavailable (503). Please try again later. (gave up after 2 retries)'; key-like strings in: none; .env present: False; unexpected env readers: none",PASS
+
+Detail ID,Group,Check,Expected,Actual,Result
+A01,T01,"blank prompt rejected, provider not called",rejected/empty_prompt,"rejected/empty_prompt, provider calls=0",PASS
+A02,T01,whitespace-only prompt rejected,rejected/empty_prompt,rejected/empty_prompt,PASS
+A03,T01,None prompt rejected,rejected/invalid_type,rejected/invalid_type,PASS
+A04,T01,non-text prompt (123) rejected,rejected/invalid_type,rejected/invalid_type,PASS
+A05,T01,single-character prompt accepted (boundary),ok,ok,PASS
+A06,T01,prompt of exactly the limit accepted (boundary),ok,ok at 1000 chars,PASS
+A07,T01,"prompt of limit+1 rejected, provider not called",rejected/prompt_too_long,"rejected/prompt_too_long, provider calls=0",PASS
+A08,T01,"unknown provider rejected, provider not called",rejected/unknown_provider,"rejected/unknown_provider, provider calls=0",PASS
+A09,T01,empty provider name rejected,rejected/unknown_provider,rejected/unknown_provider,PASS
+A10,T01,"provider name is normalised, not guessed",ok/mock,ok/mock,PASS
+A11,T01,rejected requests never enter history,history length 0,history length after 3 rejected requests = 0,PASS
+B01,T02,two conversations stay separate,A and B each hold only their own turn,A=['alpha question'] B=['beta question'],PASS
+B02,T02,history capped at five turns (oldest dropped),"5 turns, message 3..7","kept=['message 3', 'message 4', 'message 5', 'message 6', 'message 7']",PASS
+B03,T02,overflow in A does not affect B,"A=5, B=1","A=5 turns, B=1 turn",PASS
+B04,T02,duplicate messages are both kept,2 turns,2 turns kept for a repeated message,PASS
+B05,T02,"invalid max_turns (0, -1, 6, True, '5', None) rejected",ValueError each,accepted invalid values: [],PASS
+B06,T02,a new conversation starts empty,old=1 new=0,old=1 new=0,PASS
+B07,T02,returned history is a copy,history unchanged,history still 1 turn after mutating copies,PASS
+C01,T03,simulated 503 is visible after retries,"error/unavailable, 3 calls","error/unavailable, calls=3, msg='Provider temporarily unavailable (503). Please try again later. (gave up after 2 retries)'",PASS
+C02,T03,429 then success is retried,ok after 1 retry,"ok, calls=2, retries=1",PASS
+C03,T03,401 is not retried and points to configuration,"error/auth, 1 call","error/auth, calls=1",PASS
+C04,T03,unexpected provider exception does not crash,error/unexpected,error/unexpected: Unexpected provider failure (RuntimeError). The chat is still running.,PASS
+C05,T03,failed calls never enter history,history length 0,history length after failed call = 0,PASS
+C06,T03,missing credentials give a clear local error,error/config naming OPENAI_API_KEY,error/config: OPENAI_API_KEY is not set. Export it in your shell; never put keys in source files; OPENAI_MODEL is not set. Choose a currently supported model from your account documentation. No network call was made.,PASS
+C07,T03,config inspection never reveals a key,secret absent,"openai ready=True, secret absent from report",PASS
+C08,T03,CLI shows the simulated failure and exits cleanly,"ERROR line, exit 0","exit=0, error line shown=True",PASS
+C09,T03,CLI exits cleanly at end of input,exit 0,exit=0 after end of input,PASS
+C10,T03,CLI /provider rejects unknown names,"REJECTED, chat continues","unknown provider rejected, chat continued on mock",PASS
+C11,T03,no credentials or .env in the project files,none found,key-like strings in: none; .env present: False; unexpected env readers: none,PASS
+D01,EX6,three chunks combine,"Hello, world","text='Hello, world' complete=True",PASS
+D02,EX6,"interrupted stream returns partial text, no exception","partial 'Hello, '","partial='Hello, ' complete=False error='Stream interrupted after 2 chunk(s)'",PASS
+D03,EX7,valid tool call accepted,"ok, result 5","{'ok': True, 'tool': 'add', 'result': 5}",PASS
+D04,EX7,unknown tool name rejected,rejected,"{'ok': False, 'error': ""Unknown tool: 'delete_everything'. Allowed tools: add, word_count""}",PASS
+D05,EX7,malformed tool calls rejected,all rejected,5 malformed calls all rejected,PASS
+D06,EX7,tool boundary: negative and zero,-5,"{'ok': True, 'tool': 'add', 'result': -5}",PASS
+D07,EX8,401/429/503 classified correctly,auth/rate_limit/unavailable,"{401: ('auth', False), 429: ('rate_limit', True), 503: ('unavailable', True), 400: ('bad_request', False), 500: ('server_error', True), None: ('unknown', False)}",PASS
